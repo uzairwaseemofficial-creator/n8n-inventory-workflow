@@ -1,0 +1,112 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "Manual Trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are an inventory assistant. Extract structured data and respond ONLY in valid JSON.\n\nFields:\n- action: update | not_found\n- medicine_name: string\n- field_to_update: quantity | min_quantity | category\n- new_value: number or string\n\nExample Output:\n{\n  \"action\": \"update\",\n  \"medicine_name\": \"Insulin\",\n  \"field_to_update\": \"min_quantity\",\n  \"new_value\": 12\n}"
+          },
+          {
+            "role": "user",
+            "content": "={{$json.text || \"insulin ke min quantity 4 se 12 kar do\"}}"
+          }
+        ]
+      },
+      "id": "LLM",
+      "name": "LLM Parser",
+      "type": "n8n-nodes-base.openAi",
+      "position": [420, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "medicine", "value": "={{$json.medicine_name}}" },
+            { "name": "field", "value": "={{$json.field_to_update}}" },
+            { "name": "action", "value": "={{$json.action}}" }
+          ],
+          "number": [
+            { "name": "value", "value": "={{$json.new_value}}" }
+          ]
+        }
+      },
+      "id": "Set",
+      "name": "Normalize Data",
+      "type": "n8n-nodes-base.set",
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.action}}",
+              "operation": "equal",
+              "value2": "update"
+            }
+          ]
+        }
+      },
+      "id": "IF Action",
+      "name": "Is Update?",
+      "type": "n8n-nodes-base.if",
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "sheetId": "YOUR_SHEET_ID",
+        "range": "Sheet1!A:D",
+        "key": "Medicine Name",
+        "value": "={{$json.medicine}}",
+        "options": {},
+        "updateAll": false,
+        "data": [
+          {
+            "column": "Min Quantity",
+            "value": "={{$json.value}}"
+          }
+        ]
+      },
+      "id": "Google Sheets",
+      "name": "Update Min Quantity",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1080, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "LLM Parser", "type": "main", "index": 0 }]]
+    },
+    "LLM Parser": {
+      "main": [[{ "node": "Normalize Data", "type": "main", "index": 0 }]]
+    },
+    "Normalize Data": {
+      "main": [[{ "node": "Is Update?", "type": "main", "index": 0 }]]
+    },
+    "Is Update?": {
+      "main": [[{ "node": "Update Min Quantity", "type": "main", "index": 0 }]]
+    }
+  }
+}
